@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube Live Desk</title><style>
+:root{color-scheme:light dark;--bg:#f3f5f4;--card:#fff;--ink:#17211e;--mute:#586662;--line:#d5dcd9;--ac:#0b6e5b;--acink:#fff;--bad:#ad3a20;--soft:#e3efeb}
+@media(prefers-color-scheme:dark){:root{--bg:#111816;--card:#19221f;--ink:#e6eeeb;--mute:#9dada8;--line:#2e3b37;--ac:#5fc9b0;--acink:#0d1a17;--bad:#f08b70;--soft:#20332d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:24px 20px 64px}h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:0 0 12px}
+[role=tablist]{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px;overflow-x:auto}
+[role=tab]{background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font:inherit;padding:10px 14px;cursor:pointer;white-space:nowrap}
+[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--ac);font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}[role=tab]:focus-visible{outline-offset:-3px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.grid>*{min-width:0}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin-bottom:20px}
+label{display:block;font-weight:600;margin:0 0 6px}label+*{margin-bottom:14px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px}textarea{resize:vertical}
+button.go{font:inherit;font-weight:600;background:var(--ac);color:var(--acink);border:0;border-radius:6px;padding:10px 18px;cursor:pointer}
+.big{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.mute{color:var(--mute)}.bad{color:var(--bad)}.small{font-size:14px}
+.bar{display:grid;grid-template-columns:100px 1fr 34px;gap:10px;align-items:center;margin:8px 0;font-size:14px}.bar i{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.bar b{display:block;height:100%;background:var(--ac);transition:width .15s}
+ul{padding-left:20px;margin:12px 0}.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute)}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats{display:flex;gap:36px;flex-wrap:wrap;margin:8px 0}a{color:var(--ac)}svg{width:100%;height:auto;display:block}.row{display:flex;gap:10px}.row input{flex:1;min-width:0}.cm{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}pre{white-space:pre-wrap;font:inherit;margin:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body><div class="wrap">
+<h1>YouTube Live Desk</h1>
+<div role="tablist" aria-label="Tools"><button role="tab" id="t-write" aria-controls="write" aria-selected="true">Hook and title</button><button role="tab" id="t-live" aria-controls="live" aria-selected="false">Live channel</button><button role="tab" id="t-cut" aria-controls="cut" aria-selected="false">Transcript</button><button role="tab" id="t-ret" aria-controls="ret" aria-selected="false">Retention</button></div>
+
+<section id="write" role="tabpanel" aria-labelledby="t-write"><div class="grid">
+<div class="card"><label for="hook">Opening line</label><textarea id="hook" rows="4" placeholder="The first thing you say on camera"></textarea><div id="hookOut" class="mute">Scores appear as you type.</div></div>
+<div class="card"><label for="title">Title</label><input id="title"><label for="thumb">Thumbnail text</label><input id="thumb" placeholder="Three words at most"><div id="titleOut" class="mute">Checks appear as you type.</div></div>
+</div><p class="mute small">Scores follow simple word and length rules. They don't predict views.</p></section>
+
+<section id="live" role="tabpanel" aria-labelledby="t-live" hidden><form class="card" id="liveForm"><label for="chan">Channel</label><div class="row"><input id="chan" placeholder="@handle or youtube.com link" required><button class="go" id="watch">Watch</button></div><div id="liveState" class="mute" role="status">Updates every minute while this tab is open.</div></form><div id="liveOut"></div></section>
+
+<section id="cut" role="tabpanel" aria-labelledby="t-cut" hidden><div class="card"><label for="srtFile">Transcript file (.srt, .vtt or Whisper .json)</label><input type="file" id="srtFile" accept=".srt,.vtt,.json"><label for="srt">Or paste it</label><textarea id="srt" rows="7"></textarea></div><div id="cutOut"></div></section>
+
+<section id="ret" role="tabpanel" aria-labelledby="t-ret" hidden><div class="card"><label for="csvFile">Audience retention file from YouTube Studio (.csv)</label><input type="file" id="csvFile" accept=".csv"><label for="dur">Video length in seconds</label><input id="dur" type="number" min="1" inputmode="numeric"><p class="mute small">If a transcript is loaded in the Transcript tab, each drop also shows what you were saying.</p></div><div id="retOut"></div></section>
+</div><script>
+const $=i=>document.getElementById(i);
+function el(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props))k==='class'?e.className=v:e.setAttribute(k,v);e.append(...kids.filter(k=>k!=null));return e}
+const num=n=>n==null?'–':Number(n).toLocaleString();
+const clock=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+const tenths=s=>{const t=Math.round(s*10);return clock(t/10)+'.'+t%10};
+const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<60?Math.floor(m)+' min ago':m<1440?Math.floor(m/60)+' h ago':Math.floor(m/1440)+' d ago'};
+async function post(path,body){let r;try{r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('The app has stopped. Run app.py again.')}const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const oops=e=>el('p',{class:'bad',role:'alert'},e.message);
+// Debounce, and drop any reply that a newer request has overtaken.
+function live(fn,ms){let t,seq=0;return()=>{clearTimeout(t);const me=++seq;t=setTimeout(()=>fn(()=>me===seq),ms)}}
+function table(heads,rows){return el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},...heads.map(h=>el('th',h[0]==='#'?{class:'n',scope:'col'}:{scope:'col'},h.replace('#',''))))),el('tbody',{},...rows.map(r=>el('tr',{},...r.map((c,i)=>el('td',heads[i][0]==='#'?{class:'n'}:{},c)))))))}
+
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function show(t){tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$(x.getAttribute('aria-controls')).hidden=!on})}
+tabs.forEach((t,i)=>{t.onclick=()=>show(t);t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=tabs[(i+d+tabs.length)%tabs.length];show(n);n.focus()}}});show(tabs[0]);
+
+$('hook').oninput=live(async ok=>{const o=$('hookOut'),text=$('hook').value;if(!text.trim()){o.replaceChildren('Scores appear as you type.');return}
+ try{const d=await post('hook',{text});if(!ok())return;o.className='';o.replaceChildren(el('div',{class:'big'},String(d.verdict)),el('div',{class:'mute'},{STRONG:'Strong',WORKABLE:'Workable',WEAK:'Weak'}[d.band]+(d.formula==='Unclassified'?'':', '+d.formula)),...Object.entries(d.parts).map(([k,v])=>{const b=el('b');b.style.width=v+'%';return el('div',{class:'bar'},k[0]+k.slice(1).toLowerCase(),el('i',{},b),el('span',{class:'n'},String(v)))}),el('p',{},el('strong',{},'Fix first: '),d.fix))}catch(e){if(ok())o.replaceChildren(oops(e))}},120);
+$('title').oninput=$('thumb').oninput=live(async ok=>{const o=$('titleOut'),title=$('title').value;if(!title.trim()){o.replaceChildren('Checks appear as you type.');return}
+ try{const d=await post('title',{title,thumb:$('thumb').value});if(!ok())return;o.className='';o.replaceChildren(el('div',{class:'big'},String(d.score)),el('div',{class:'mute'},d.chars+' characters'),el('ul',{},...d.issues.map(i=>el('li',{class:'bad'},'Fix: '+i[1])),...d.good.map(g=>el('li',{},'Good: '+g))))}catch(e){if(ok())o.replaceChildren(oops(e))}},120);
+
+let timer,watching='',first=null,run=0;
+$('liveForm').onsubmit=e=>{e.preventDefault();watching=$('chan').value;first=null;$('liveOut').replaceChildren();$('liveState').textContent='Loading…';tick(++run)};
+async function tick(me){clearTimeout(timer);let again=60;try{const d=await post('live',{channel:watching});if(me!==run)return;
+ first??={total:new Map(d.videos.map(v=>[v.id,v.views])),at:Date.now()};
+ again=Math.max(5,d.refresh-(Date.now()/1000-d.fetched)+1);
+ $('liveState').className='mute';$('liveState').textContent='Last checked '+new Date(d.fetched*1000).toLocaleTimeString()+'. Updates every minute.';
+ const gain=v=>first.total.has(v.id)?v.views-first.total.get(v.id):v.views,sum=d.videos.reduce((a,v)=>a+gain(v),0);
+ const stat=(n,l)=>el('div',{},el('div',{class:'big'},n),el('div',{class:'mute small'},l));
+ $('liveOut').replaceChildren(el('div',{class:'card'},el('h2',{},d.channel),el('div',{class:'stats'},stat(num(d.subs),'subscribers (rounded by YouTube)'),stat((sum>0?'+':'')+num(sum),'views on recent videos since '+new Date(first.at).toLocaleTimeString()),stat(num(Math.round(d.median)),'typical views per recent video'))),
+ el('div',{class:'card'},el('h2',{},'Recent videos'),d.videos.length?table(['Video','#Views','#New','#Per hour','#Vs typical'],d.videos.map(v=>[el('span',{},el('a',{href:'https://www.youtube.com/watch?v='+encodeURIComponent(v.id),target:'_blank',rel:'noopener'},v.title),el('div',{class:'mute small'},ago(v.published))),num(v.views),gain(v)>0?'+'+num(gain(v)):num(gain(v)),num(v.per_hour),v.multiple==null?'–':v.multiple+'×'])):'No public videos yet.'),
+ el('div',{class:'card'},el('h2',{},'Newest comments'),...(d.comments.length?d.comments.map(c=>el('div',{class:'cm'},el('strong',{},c.author),el('span',{class:'mute small'},'  '+ago(c.published)),el('pre',{},c.text))):['No comments to show.'])))
+ }catch(e){if(me!==run)return;if(e.message==='NO_KEY'){$('liveState').className='bad';$('liveState').textContent='Add your YouTube API key to key.txt in the app folder, then press Watch again. README.md has the steps.';return}$('liveState').className='bad';$('liveState').textContent=e.message}
+ timer=setTimeout(()=>tick(me),again*1000)}
+
+async function pick(input,cb){const f=input.files[0];if(f)cb(await f.text())}
+let csv='';
+const cut=live(async ok=>{const o=$('cutOut'),text=$('srt').value;if(!text.trim()){o.replaceChildren();return}
+ try{const d=await post('transcript',{text});if(!ok())return;const x=d.edit,names={DEAD:'Silence',FILLER:'Filler',REPEAT:'Retake'};
+ o.replaceChildren(el('div',{class:'grid'},el('div',{class:'card'},el('h2',{},x.cuts.length+' cuts, '+clock(x.duration)+' down to '+clock(x.out)),x.cuts.length?table(['From','To','Type','Why'],x.cuts.map(c=>[tenths(c.start),tenths(c.end),names[c.kind],c.why])):'Nothing to cut.'),
+ el('div',{class:'card'},el('h2',{},'Chapters'),d.chapters?el('div',{},el('pre',{},d.chapters.chapters.map(c=>c.label+' '+c.draft_title).join('\n')),el('p',{class:d.chapters.valid?'mute':'bad'},d.chapters.valid?'Rewrite these draft names before you paste them.':'YouTube needs at least 3 chapters of 10 seconds or more.')):el('p',{class:'mute'},'The transcript is too short for chapters.'))))}catch(e){if(ok())o.replaceChildren(oops(e))}},300);
+$('srt').oninput=()=>{cut();if(csv)ret()};$('srtFile').onchange=()=>pick($('srtFile'),t=>{$('srt').value=t;$('srt').oninput()});
+
+const ret=live(async ok=>{const o=$('retOut');if(!csv)return;try{const dur=$('dur').value,d=await post('retention',{csv,duration:dur,transcript:$('srt').value});if(!ok())return;
+ const c=d.curve,X=c[c.length-1][0]||1,Y=Math.max(100,...c.map(p=>p[1])),px=x=>44+x/X*740,py=y=>12+(1-y/Y)*200,NS='http://www.w3.org/2000/svg',s=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;return e};
+ const svg=s('svg',{viewBox:'0 0 800 245',role:'img','aria-label':'Share of viewers still watching through the video'});
+ for(const y of[0,50,100])svg.append(s('line',{x1:44,x2:784,y1:py(y),y2:py(y),stroke:'var(--line)'}),s('text',{x:38,y:py(y)+4,'text-anchor':'end','font-size':12,fill:'var(--mute)'},y+'%'));
+ const secs=dur&&X<=100.5,lab=x=>secs?clock(x/100*dur):X<=100.5?Math.round(x)+'%':clock(x);
+ svg.append(s('polyline',{points:c.map(p=>px(p[0])+','+py(p[1])).join(' '),fill:'none',stroke:'var(--ac)','stroke-width':2.5}));
+ d.cliffs.forEach(k=>{const p=c.reduce((a,b)=>Math.abs(b[0]-k.from)<Math.abs(a[0]-k.from)?b:a);svg.append(s('circle',{cx:px(p[0]),cy:py(p[1]),r:5,fill:'var(--bad)'}))});
+ [0,.5,1].forEach(f=>svg.append(s('text',{x:px(X*f),y:236,'text-anchor':f===1?'end':f?'middle':'start','font-size':12,fill:'var(--mute)'},lab(X*f))));
+ const said=Object.keys(d.said).length;
+ o.replaceChildren(el('div',{class:'card'},el('h2',{},Math.round(d.hook_leak)+' points lost in the '+(dur||X>100.5?'first 30 seconds':'first 10% of the video')),el('p',{class:'mute'},d.hook_leak<25?'That is a healthy opening. Look at the drops below.':'Aim for under 25. Rewrite the opening before anything else.'),svg),el('div',{class:'card'},el('h2',{},'Biggest drops'),d.cliffs.length?table(said?['At','#Lost','What you were saying']:['At','#Lost'],d.cliffs.map(k=>[lab(k.from),k.lost.toFixed(1)+' pts',...(said?[d.said[String(k.from)]||d.said[k.from.toFixed(1)]||'–']:[])])):'No sharp drops. Viewers leave gradually.'))}catch(e){if(ok())o.replaceChildren(oops(e))}},250);
+$('csvFile').onchange=()=>pick($('csvFile'),t=>{csv=t;ret()});$('dur').oninput=ret;
+</script></body></html>

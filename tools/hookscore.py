@@ -76,6 +76,7 @@ def classify(t):
     return (best["name"] if best else "Unclassified"), hits
 
 def score(t):
+    t = t.strip().strip('"\'\u201c\u201d\u2018\u2019').strip()  # pasted quote marks are not part of the line
     parts = {n: fn(t) for n, fn in PROPS}
     vals = list(parts.values())
     verdict = round(0.6 * (sum(vals) / len(vals)) + 0.4 * min(vals))
